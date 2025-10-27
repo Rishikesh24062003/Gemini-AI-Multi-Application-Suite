@@ -1,51 +1,57 @@
-# Q&A Chatbot
-#from langchain.llms import OpenAI
-
 from dotenv import load_dotenv
-
-load_dotenv()  # take environment variables from .env.
+import os
 
 import streamlit as st
-import os
-import pathlib
-import textwrap
-
 import google.generativeai as genai
 
-from IPython.display import display
-from IPython.display import Markdown
+
+load_dotenv()
+
+MODEL_NAME = "gemini-2.5-flash"
+API_KEY = os.getenv("GOOGLE_API_KEY")
+
+chat_session = None
+if API_KEY:
+    genai.configure(api_key=API_KEY)
+    chat_session = genai.GenerativeModel(MODEL_NAME).start_chat(history=[])
 
 
-os.getenv("GOOGLE_API_KEY")
-genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
+def stream_response(prompt: str):
+    """Yield streaming chunks for the user's prompt."""
+    if not prompt.strip():
+        yield "Please enter a message to continue."
+        return
+    if chat_session is None:
+        yield "Google API key is missing. Set GOOGLE_API_KEY in your .env file."
+        return
 
-## Function to load OpenAI model and get respones
-model = genai.GenerativeModel('gemini-pro')
-chat = model.start_chat(history=[])
-def get_gemini_response(question):
-    
-    response =chat.send_message(question,stream=True)
-    return response
-
-##initialize our streamlit app
-
-st.set_page_config(page_title="Q&A Demo")
-
-st.header("Gemini Application")
-
-input=st.text_input("Input: ",key="input")
+    for chunk in chat_session.send_message(prompt, stream=True):
+        if chunk.text:
+            yield chunk.text
 
 
-submit=st.button("Ask the question")
+st.set_page_config(page_title="Gemini Streaming Chat")
+st.title("Gemini Streaming Chat")
 
-## If ask button is clicked
+if "chat_history" not in st.session_state:
+    st.session_state["chat_history"] = []
 
-if submit:
-    
-    response=get_gemini_response(input)
-    st.subheader("The Response is")
-    for chunk in response:
-        print(st.write(chunk.text))
-        print("_"*80)
-    
-    st.write(chat.history)
+for role, content in st.session_state["chat_history"]:
+    with st.chat_message(role):
+        st.markdown(content)
+
+user_prompt = st.chat_input("Ask something about the world, coding, or more...")
+
+if user_prompt is not None:
+    st.session_state["chat_history"].append(("user", user_prompt))
+    with st.chat_message("user"):
+        st.markdown(user_prompt)
+
+    with st.chat_message("assistant"):
+        placeholder = st.empty()
+        accumulated = ""
+        for chunk_text in stream_response(user_prompt):
+            accumulated += chunk_text
+            placeholder.markdown(accumulated)
+
+    st.session_state["chat_history"].append(("assistant", accumulated))

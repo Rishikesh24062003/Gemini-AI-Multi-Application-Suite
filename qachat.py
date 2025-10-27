@@ -1,48 +1,57 @@
-from dotenv import load_dotenv
-load_dotenv() ## loading all the environment variables
-
-import streamlit as st
-import os
-import google.generativeai as genai
-
 genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
 
-## function to load Gemini Pro model and get repsonses
-model=genai.GenerativeModel("gemini-pro") 
-chat = model.start_chat(history=[])
-def get_gemini_response(question):
-    
-    response=chat.send_message(question,stream=True)
-    return response
+from dotenv import load_dotenv
+import os
 
-##initialize our streamlit app
-
-st.set_page_config(page_title="Q&A Demo")
-
-st.header("Gemini LLM Application")
-
-# Initialize session state for chat history if it doesn't exist
-if 'chat_history' not in st.session_state:
-    st.session_state['chat_history'] = []
-
-input=st.text_input("Input: ",key="input")
-submit=st.button("Ask the question")
-
-if submit and input:
-    response=get_gemini_response(input)
-    # Add user query and response to session state chat history
-    st.session_state['chat_history'].append(("You", input))
-    st.subheader("The Response is")
-    for chunk in response:
-        st.write(chunk.text)
-        st.session_state['chat_history'].append(("Bot", chunk.text))
-st.subheader("The Chat History is")
-    
-for role, text in st.session_state['chat_history']:
-    st.write(f"{role}: {text}")
-    
+import streamlit as st
+import google.generativeai as genai
 
 
+load_dotenv()
 
-    
+MODEL_NAME = "gemini-2.5-flash"
+API_KEY = os.getenv("GOOGLE_API_KEY")
+
+chat_session = None
+if API_KEY:
+    genai.configure(api_key=API_KEY)
+    chat_session = genai.GenerativeModel(MODEL_NAME).start_chat(history=[])
+
+
+def get_completion(prompt: str) -> str:
+    """Return a full response and update the shared chat session."""
+    if not prompt.strip():
+        return "Please provide a prompt to continue."
+    if chat_session is None:
+        return "Google API key is missing. Set GOOGLE_API_KEY in your .env file."
+
+    result = chat_session.send_message(prompt)
+    return result.text
+
+
+st.set_page_config(page_title="Gemini Session Chat")
+st.title("Gemini Session Chat")
+
+if "chat_history" not in st.session_state:
+    st.session_state["chat_history"] = []
+
+prompt = st.text_input("Start the conversation", key="session_prompt")
+
+if st.button("Send"):
+    reply = get_completion(prompt)
+    if prompt.strip():
+        st.session_state["chat_history"].append(("user", prompt))
+    if reply:
+        st.session_state["chat_history"].append(("assistant", reply))
+
+if st.session_state["chat_history"]:
+    st.subheader("Conversation")
+    for role, message in st.session_state["chat_history"]:
+        label = "You" if role == "user" else "Assistant"
+        st.markdown(f"**{label}:** {message}")
+
+
+
+
+
 
