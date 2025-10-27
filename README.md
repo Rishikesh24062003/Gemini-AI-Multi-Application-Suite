@@ -37,7 +37,7 @@ A comprehensive collection of Streamlit applications showcasing the capabilities
 
 1. **Clone the repository**
    ```bash
-   git clone <your-repo-url>
+   git clone https://github.com/your-username/End-To-End-Gemini-Project.git
    cd End-To-End-Gemini-Project
    ```
 
